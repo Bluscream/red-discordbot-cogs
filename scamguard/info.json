@@ -1,0 +1,26 @@
+{
+    "name": "ScamGuard",
+    "author": [
+        "Bluscream (bluscream_)"
+    ],
+    "short": "Image-aware scam detection that bans re-posts of moderator-taught scam images.",
+    "description": "Port of the ScamGuard NadekoBot plugin. Moderators teach scam images by reacting to ban reports; re-posts are caught by perceptual hashes (dHash/aHash with rotation, mirror, tilt and crop variants) and get a 24-hour temporary ban in HashOnly mode (default). Text, link and domain-blocklist scoring, a behaviour gate and optional OCR feed shadow reports. Circuit breaker, one incident per member per hour, size-bounded audit log.",
+    "install_msg": "Thanks for installing ScamGuard! Set `[p]scamguard logchannel #mod-log` and `[p]scamguard reportchannel #ban-log`, then react with the hammer on ban reports to teach images. `[p]scamguard` shows the status.",
+    "tags": [
+        "moderation",
+        "anti-spam",
+        "security",
+        "scam"
+    ],
+    "min_bot_version": "3.5.0",
+    "min_python_version": [
+        3,
+        11,
+        0
+    ],
+    "requirements": [
+        "Pillow"
+    ],
+    "type": "COG",
+    "end_user_data_statement": "This cog stores per-server settings, perceptual hashes of images moderators chose to teach (with the teaching moderator's ID), user IDs with scheduled unban times, and an audit log of detections (user, channel and message IDs, scores, matched keywords; no full message text). Recent images of members are held in memory for up to a few hours so they can be shown in ban reports. The audit log is size-capped and rotated."
+}
