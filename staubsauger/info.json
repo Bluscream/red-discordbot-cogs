@@ -4,7 +4,7 @@
         "Bluscream (bluscream_)"
     ],
     "short": "Reports the people this bot sees to a self-hosted seenbook server.",
-    "description": "Sends messages, member joins, leaves and updates, voice joins and leaves, presence (with the presences intent) and avatars as seenbook events. Batches and retries with backoff; the queue survives restarts. A passive member limit (default 1,000,000) applies to events the bot already receives, an active limit (default 5000) to the backfill command that fetches member lists. Allowlisted guilds ignore both.",
+    "description": "Sends messages, member joins, leaves and updates, voice joins and leaves, presence (with the presences intent) and avatars as seenbook events. Batches and retries with backoff; the queue survives restarts. A passive member limit (default 1,000,000) applies to events the bot already receives, an active limit (default 5000) to the backfill command that fetches member lists. Allowlisted guilds ignore both. When someone opens a person's page in seenbook, the cog looks their Discord account up again and sends the current name, avatar, memberships and (with the presences intent) status; `[p]staubsauger set lookups false` turns that off.",
     "install_msg": "Set the server with `[p]staubsauger set url <url>` and the client token with `[p]staubsauger set token <token>` (in DMs), then check `[p]staubsauger status`.",
     "tags": [
         "logging",

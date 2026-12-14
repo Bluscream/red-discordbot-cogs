@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal, Protocol
 
-from discord import ActivityType, ChannelType
+from discord import ActivityType, ChannelType, Status
 
 from .seenbook import Event, clip
 
@@ -314,6 +314,42 @@ def user_seen(user: UserLike, at: int) -> Event:
         "account": account(user),
         "sighting": False,
     }
+
+
+class PresentMember(MemberLike, Protocol):
+    """A cached member with presence."""
+
+    @property
+    def status(self) -> Status:
+        """Online, idle, dnd or offline."""
+        ...
+
+    @property
+    def activities(self) -> Sequence[ActivityLike]:
+        """The current activities."""
+        ...
+
+
+def lookup_events(
+    user: UserLike, members: Sequence[PresentMember], at: int, *, presences: bool
+) -> list[Event]:
+    """Map a lookup the server asked for: the fetched user and their cached memberships.
+
+    Status and activity only come along with the presences intent, because without it every
+    cached member reads as offline.
+    """
+    acc = account(user)
+    if presences and members:
+        acc["status"] = str(members[0].status)
+        acc["activity"] = activity_text(members[0].activities)
+    seen: Event = {
+        "id": f"l:{user.id}:{at}",
+        "type": "account_seen",
+        "at": at,
+        "account": acc,
+        "sighting": False,
+    }
+    return [seen, *(member_event(m, at, "lk") for m in members)]
 
 
 def member_changed(before: MemberLike, after: MemberLike) -> bool:

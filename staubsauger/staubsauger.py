@@ -12,6 +12,7 @@ import discord
 from redbot.core import Config, commands
 
 from . import events
+from .lookups import LookupRequest, Lookups
 from .seenbook import (
     Event,
     EventQueue,
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("red.blu.staubsauger")
 
 SERVICE = "seenbook"
+PLATFORM = "discord"
 PERSIST_SECONDS = 30
 BACKFILL_PAUSE = 0.05
 
@@ -46,6 +48,7 @@ class Staubsauger(commands.Cog):
         "passive_member_limit": 1_000_000,
         "allowlist": [],
         "flush_seconds": 10,
+        "lookups": True,
         "queue": [],
     }
 
@@ -58,6 +61,9 @@ class Staubsauger(commands.Cog):
         self.session = aiohttp.ClientSession()
         self.queue = EventQueue(post=self._post, log=log)
         self.throttle = Throttle()
+        self.lookups = Lookups(
+            session=self.session, log=log, platform=PLATFORM, lookup=self._lookup
+        )
         self.passive_limit = 1_000_000
         self.allowlist: set[int] = set()
         self.self_id = 0
@@ -83,6 +89,7 @@ class Staubsauger(commands.Cog):
     async def cog_unload(self) -> None:
         """Stop sending and save what is left."""
         self.queue.stop()
+        self.lookups.stop()
         if self._persist_task is not None:
             self._persist_task.cancel()
         await self._persist()
@@ -113,6 +120,7 @@ class Staubsauger(commands.Cog):
                 float(settings["flush_seconds"]),
             )
         )
+        self.lookups.configure(self.queue.settings, enabled=bool(settings["lookups"]))
         if not self.queue.settings.ready:
             log.info(
                 "No seenbook url/token set; collecting nothing until `staubsauger set` is used."
@@ -238,6 +246,27 @@ class Staubsauger(commands.Cog):
                 events.presence_seen(after, status, after.activities, at)
             )
 
+    async def _lookup(self, request: LookupRequest) -> None:
+        """Answer a lookup from seenbook: fetch the user and send what the bot can see of them."""
+        if not self.active or not request.account_id.isdigit():
+            return
+        user_id = int(request.account_id)
+        try:
+            user = await self.bot.fetch_user(user_id)
+        except discord.NotFound:
+            log.info("Lookup: Discord has no user %s.", user_id)
+            return
+        except discord.HTTPException as e:
+            log.info("Lookup of %s failed: %s", user_id, e)
+            return
+        members = [m for g in self.bot.guilds if (m := g.get_member(user_id))]
+        self.queue.extend(
+            events.lookup_events(
+                user, members, now_ms(), presences=self.bot.intents.presences
+            )
+        )
+        await self.queue.flush()
+
     async def backfill(self, guild: discord.Guild) -> str:
         """Queue a guild's member list. Fetching it counts against the active limit."""
         limit = int(await self.config.active_member_limit())
@@ -297,6 +326,13 @@ class Staubsauger(commands.Cog):
         await self._reload_settings()
         await ctx.send(f"Events from guilds up to {members} members are reported.")
 
+    @staubsauger_set.command(name="lookups")
+    async def set_lookups(self, ctx: commands.Context, *, enabled: bool) -> None:
+        """Answer seenbook's lookups when someone opens a person's page (on by default)."""
+        await self.config.lookups.set(enabled)
+        await self._reload_settings()
+        await ctx.send(f"Lookups are {'on' if enabled else 'off'}.")
+
     @staubsauger.command(name="allow")
     async def allow(self, ctx: commands.Context, guild_id: int) -> None:
         """Toggle a guild on the allowlist, which ignores both member limits."""
@@ -318,7 +354,8 @@ class Staubsauger(commands.Cog):
         await ctx.send(
             f"Server: {self.queue.settings.server_url or 'not set'}, token {'set' if self.queue.settings.token else 'not set'}\n"
             f"Queued {len(self.queue)}, sent {s.sent}, duplicates {s.duplicates}, rejected {s.rejected}, dropped {s.dropped}\n"
-            f"Intents: members {intents.members}, presences {intents.presences}\n{s.status}"
+            f"Intents: members {intents.members}, presences {intents.presences}\n{s.status}\n"
+            f"Lookups: {self.lookups.status}"
         )
 
     @staubsauger.command(name="backfill")

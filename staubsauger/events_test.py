@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Literal
 
-from discord import ActivityType, ChannelType
+from discord import ActivityType, ChannelType, Status
 
 from . import events
 
@@ -72,6 +72,12 @@ class Member(User):
     )
     joined_at: datetime | None = datetime(2026, 1, 1, tzinfo=UTC)
     premium_since: datetime | None = None
+
+
+@dataclass(frozen=True)
+class PresentMember(Member):
+    status: Status = Status.idle
+    activities: list[Activity] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -168,3 +174,27 @@ def test_left_and_crawl_rows() -> None:
 def test_member_changed() -> None:
     assert not events.member_changed(Member(), Member())
     assert events.member_changed(Member(), Member(nick="bob"))
+
+
+def test_lookup_without_presences_leaves_status_out() -> None:
+    seen, membership = events.lookup_events(
+        User(), [PresentMember()], 1000, presences=False
+    )
+    assert seen["id"] == "l:1:1000"
+    assert seen["sighting"] is False
+    assert "status" not in seen["account"]
+    assert membership["id"] == "lk:900:1:1000"
+    assert membership["nick"] == "ally"
+
+
+def test_lookup_with_presences_takes_the_first_member() -> None:
+    member = PresentMember(activities=[Activity(ActivityType.playing, name="Chess")])
+    [seen, *_] = events.lookup_events(
+        User(), [member, PresentMember(status=Status.online)], 1, presences=True
+    )
+    assert seen["account"]["status"] == "idle"
+    assert seen["account"]["activity"] == "Chess"
+
+
+def test_lookup_without_shared_guild_is_the_user_only() -> None:
+    assert len(events.lookup_events(User(), [], 1, presences=True)) == 1
