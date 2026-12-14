@@ -260,6 +260,12 @@ class Staubsauger(commands.Cog):
             log.info("Lookup of %s failed: %s", user_id, e)
             return
         members = [m for g in self.bot.guilds if (m := g.get_member(user_id))]
+        log.info(
+            "Lookup of %s (%s): %d shared guilds in the cache.",
+            user_id,
+            user.name,
+            len(members),
+        )
         self.queue.extend(
             events.lookup_events(
                 user, members, now_ms(), presences=self.bot.intents.presences
